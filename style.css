@@ -32,3 +32,25 @@ h1{
 body{
     background-color: #f4f6f9;
 }   
+
+
+
+
+h1 {
+    padding-top: 32px;
+    padding-bottom: 18px;
+  }
+
+  .container {
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding-top: 20px;
+  }
+
+  .section {
+    max-width: 100%;
+    min-height: auto;
+    padding: 18px 20px;
+  }
+}
