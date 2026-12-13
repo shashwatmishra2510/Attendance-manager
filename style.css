@@ -1,5 +1,6 @@
 h1{
-    padding-top: 15%;color: #0f172a;text-align: center;font-size: 35px;
+    padding-top: 15%;color: #0f172a;text-align: center;
+    font-size: 35px;
     padding-bottom: 1.5cm;
 }
 
@@ -18,12 +19,14 @@ h1{
 .container{
     display: flex;justify-content: center;
     align-items: center;gap: 60px;padding-top: 2cm;
+    flex-wrap: wrap;
 }
 .section{
-    background-color: white;border:1px solid #e2e8f0;box-shadow: 1px;
-    ;align-items: center;height: 6.5cm;
-    width: 7cm;border-color:#e2e8f0;
-    padding-top:20px ; padding-right: 45px;
+    background-color: white;border:1px solid #e2e8f0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    align-items: center;min-height: 6.5cm;
+    width: 7cm;max-width: 90%;border-color:#e2e8f0;
+    padding: 20px;box-sizing: border-box;
 }
 .section ul{
     list-style-position: inside;
@@ -31,26 +34,21 @@ h1{
 
 body{
     background-color: #f4f6f9;
-}   
+    margin: 0;
+}
 
-
-
-
-h1 {
-    padding-top: 32px;
-    padding-bottom: 18px;
-  }
-
-  .container {
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    padding-top: 20px;
-  }
-
-  .section {
-    max-width: 100%;
-    min-height: auto;
-    padding: 18px 20px;
-  }
+@media (max-width: 768px) {
+    h1{
+        font-size: 28px;
+        padding-bottom: 20px;
+    }
+    .container{
+        flex-direction: column;
+        gap: 20px;
+        padding-top: 24px;
+    }
+    .section{
+        width: 90%;
+        min-height: auto;
+    }
 }
