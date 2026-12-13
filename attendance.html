@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Tracker</title>
+    <link rel="stylesheet" href="style1.css">
+</head>
+<body>
+    <h1>Check your current attendance from here</h1>
+    <a href="https://learner.pceterp.in/" target="_blank">Login to your PCET ERP to check attendance</a>
+
+    <div>
+        <p>Track subject percentages, safe leave, and semester recovery limits</p>
+        <div class="targetbox">
+            <label for="targetinput">Target Percentage</label>
+            <input type="number" id="targetinput" value="75" min="1" max="100">
+        </div>
+    </div>
+
+    <div class="head2">
+        <div class="overall attendance">
+            <span>Overall Attendance</span>
+            <b id="percentage">0.0%</b>
+        </div>
+        <div class="classes">
+            <span>Attended/Held</span>
+            <b id="class">0 / 0</b>
+        </div>
+        <div class="safe subject">
+            <span>Safe Subject</span>
+            <b id="safe_subject">0/12</b>
+        </div>
+    </div>
+
+    <div class="subject breakdown">
+        <h1>Semester Subject Breakdown</h1>
+        <button type="button" class="reset button" id="reset">Reset</button>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Subject</th>    
+                    <th>Attended / Held</th>    
+                    <th>Sem Limit (Left)</th>    
+                    <th>Percentage</th>    
+                    <th>Prediction</th>    
+                    <th>Quick Update</th>        
+                </tr>
+            </thead>
+            <tbody class="table body" id="subjectlist"></tbody>
+        </table>
+    </div>
+
+    <div class="instant prediction">
+        <span>Test any scenario without changing your saved records</span>
+        <input type="number" id="attend" placeholder="Enter total number of attended classes" min="0">
+        <input type="number" id="hold" placeholder="Enter total number of classes held" min="0">
+        <input type="number" id="remain" placeholder="Enter total number of remaining classes" min="0">
+        <div id="simoutput">Enter valid attended and held values to simulate.</div>
+    </div>
+
+    <script>
+      const defaultsubjects = [
+         { name: "EPH", attended: 0, total: 0, max: 45 },
+         { name: "LAUC", attended: 0, total: 0, max: 30 },
+         { name: "LAUC LAB", attended: 0, total: 0, max: 15 },
+         { name: "EPH LAB", attended: 0, total: 0, max: 15 },
+         { name: "DECO", attended: 0, total: 0, max: 45 },
+         { name: "DECO LAB", attended: 0, total: 0, max: 15 },
+         { name: "CTPS LAB", attended: 0, total: 0, max: 15 },
+         { name: "LS", attended: 0, total: 0, max: 15 },
+         { name: "CTPS", attended: 0, total: 0, max: 30 },
+         { name: "COI", attended: 0, total: 0, max: 30 },
+         { name: "WDL", attended: 0, total: 0, max: 30 },
+         { name: "COMMUTATIVE ENGLISH", attended: 0, total: 0, max: 15 }
+      ];
+
+      let saved = JSON.parse(localStorage.getItem("attendancedatasem"));
+      let subjects = Array.isArray(saved) && saved.length > 0
+        ? saved
+        : defaultsubjects.map(item => ({ ...item }));
+      let target = Number(localStorage.getItem("attendancetarget")) || 75;
+
+      const targetinput = document.getElementById("targetinput");
+      const percentage = document.getElementById("percentage");
+      const classnumber = document.getElementById("class");
+      const safe_subject = document.getElementById("safe_subject");
+      const reset = document.getElementById("reset");
+      const subjectlist = document.getElementById("subjectlist");
+      const attend = document.getElementById("attend");
+      const hold = document.getElementById("hold");
+      const remain = document.getElementById("remain");
+      const simoutput = document.getElementById("simoutput");
+
+      targetinput.value = target;
+
+      function savedata() {
+        localStorage.setItem("attendancedatasem", JSON.stringify(subjects));
+        localStorage.setItem("attendancetarget", target);
+      }
+
+      function getprediction(atten, total, max, req) {
+        const remaining = max - total;
+        const ratio = req / 100;
+
+        if (total === 0) {
+          const min_need = Math.ceil(ratio * max);
+          return {
+            text: `Not started, attend at least ${min_need} of ${max}`,
+            status: "neutral"
+          };
+        }
+
+        const current = (atten / total) * 100;
+
+        if (remaining === 0) {
+          if (current >= req) {
+            return { text: "Semester complete, Target achieved", status: "safe" };
+          } else {
+            return { text: "Semester complete, Target missed", status: "short" };
+          }
+        }
+
+        if (current >= req) {
+          const rawleave = Math.floor((atten - ratio * total) / ratio);
+          const leave = Math.min(rawleave, remaining);
+          if (leave <= 0) {
+            return { text: "On the border, do not miss next lecture", status: "warn" };
+          }
+          return {
+            text: `Safe, can leave ${leave} of ${remaining} remaining`,
+            status: "safe"
+          };
+        } else {
+          if (ratio >= 1) {
+            return {
+              text: `Target of 100% can't be achieved once a class is missed`,
+              status: "short"
+            };
+          }
+          const needed = Math.ceil((ratio * total - atten) / (1 - ratio));
+          if (needed > remaining) {
+            const maxpossible = (((atten + remaining) / max) * 100).toFixed(1);
+            return {
+              text: `Target can't be achieved (max ${maxpossible}% if all ${remaining} attended)`,
+              status: "short"
+            };
+          }
+          return {
+            text: `Shortage, attend ${needed} straight (out of ${remaining} left)`,
+            status: "warn"
+          };
+        }
+      }
+
+      function render() {
+        subjectlist.innerHTML = "";
+
+        let sumattended = 0;
+        let sumtotal = 0;
+        let safesubjects = 0;
+
+        subjects.forEach((item, index) => {
+          sumattended += item.attended;
+          sumtotal += item.total;
+
+          const remaining = Math.max(0, item.max - item.total);
+          const pct = item.total === 0 ? 0 : (item.attended / item.total) * 100;
+          if (item.total > 0 && pct >= target) {
+            safesubjects++;
+          }
+
+          const pred = getprediction(item.attended, item.total, item.max, target);
+          const isfinished = item.total >= item.max;
+
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td><strong>${item.name}</strong></td>
+            <td>${item.attended} / ${item.total}</td>
+            <td>${item.max} (${remaining} left)</td>
+            <td>
+              <div class="pctwrap">
+                <span>${pct.toFixed(1)}%</span>
+                <div class="bar"><div class="fill ${pred.status}" style="width: ${Math.min(pct, 100)}%"></div></div>
+              </div>
+            </td>
+            <td><span class="badge ${pred.status}">${pred.text}</span></td>
+            <td class="actions">
+              <button type="button" class="btn small success" onclick="markpresent(${index})" ${isfinished ? "disabled" : ""}>+1 Present</button>
+              <button type="button" class="btn small warning" onclick="markabsent(${index})" ${isfinished ? "disabled" : ""}>+1 Absent</button>
+            </td>
+          `;
+          subjectlist.appendChild(row);
+        });
+
+        const totalpct = sumtotal === 0 ? 0 : (sumattended / sumtotal) * 100;
+        percentage.textContent = `${totalpct.toFixed(1)}%`;
+        classnumber.textContent = `${sumattended} / ${sumtotal}`;
+        safe_subject.textContent = `${safesubjects} / ${subjects.length}`;
+      }
+
+      function markpresent(index) {
+        if (subjects[index].total < subjects[index].max) {
+          subjects[index].attended += 1;
+          subjects[index].total += 1;
+          savedata();
+          render();
+        }
+      }
+
+      function markabsent(index) {
+        if (subjects[index].total < subjects[index].max) {
+          subjects[index].total += 1;
+          savedata();
+          render();
+        }
+      }
+
+      reset.addEventListener("click", function () {
+        if (confirm("Reset all subject attendance counts back to 0?")) {
+          subjects = defaultsubjects.map(item => ({ ...item }));
+          savedata();
+          render();
+        }
+      });
+
+      targetinput.addEventListener("input", function () {
+        const val = Number(targetinput.value);
+        if (val >= 1 && val <= 100) {
+          target = val;
+          savedata();
+          render();
+          updatesimulator();
+        }
+      });
+
+      function updatesimulator() {
+        const att = Number(attend.value);
+        const tot = Number(hold.value);
+        const nxt = Number(remain.value) || 0;
+
+        if (attend.value === "" || hold.value === "" || tot <= 0 || att > tot || att < 0 || nxt < 0) {
+          simoutput.textContent = "Enter valid attended and held values to simulate.";
+          return;
+        }
+
+        const nowpct = ((att / tot) * 100).toFixed(1);
+        const allattendpct = (((att + nxt) / (tot + nxt)) * 100).toFixed(1);
+        const allmisspct = ((att / (tot + nxt)) * 100).toFixed(1);
+
+        simoutput.innerHTML = `
+          Current: <strong>${nowpct}%</strong> &nbsp;|&nbsp;
+          If you attend all ${nxt}: <strong>${allattendpct}%</strong> &nbsp;|&nbsp;
+          If you miss all ${nxt}: <strong>${allmisspct}%</strong>
+        `;
+      }
+
+      attend.addEventListener("input", updatesimulator);
+      hold.addEventListener("input", updatesimulator);
+      remain.addEventListener("input", updatesimulator);
+
+      savedata();
+      render();
+    </script>
+</body>
+</html>
